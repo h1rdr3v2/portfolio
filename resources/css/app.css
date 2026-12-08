@@ -614,6 +614,9 @@
 		gap: 1rem;
 		padding-block: clamp(1rem, 3vw, 2rem);
 		border-block: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+		/* The figures size to this row, so "3 yrs" stays on one line in a wide
+		 * case card and in the narrower project sheet alike. */
+		container-type: inline-size;
 	}
 
 	.stats > div {
@@ -626,7 +629,7 @@
 		font-family: var(--font-display);
 		font-weight: 900;
 		font-stretch: 70%;
-		font-size: clamp(2.6rem, 8vw, 6rem);
+		font-size: clamp(2rem, 11cqi, 6rem);
 		line-height: 0.85;
 		text-transform: uppercase;
 		color: var(--pop, currentColor);

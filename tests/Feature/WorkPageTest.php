@@ -26,17 +26,18 @@ class WorkPageTest extends TestCase
             ->assertSeeInOrder(['First App', 'Second App', 'Earlier Thing', 'Later Thing']);
     }
 
-    public function test_a_featured_card_links_to_its_case_on_the_homepage(): void
+    public function test_a_featured_card_opens_its_own_sheet_instead_of_leaving_the_board(): void
     {
-        Project::factory()->featured()->create(['slug' => 'mysales', 'year' => '2026']);
+        Project::factory()->featured()->create(['slug' => 'mysales', 'year' => '2026', 'story' => 'Built for market traders.']);
 
         $this->get('/work')
             ->assertOk()
             ->assertSee('1 project')
             ->assertDontSee('1 projects')
-            ->assertSee('href="'.route('home').'#mysales"', false)
             ->assertSee('2026 · Featured')
-            ->assertDontSee('<dialog', false);
+            ->assertSee('aria-labelledby="sheet-mysales"', false)
+            ->assertSee('Built for market traders.')
+            ->assertDontSee('#mysales"', false);
     }
 
     public function test_a_project_without_screenshots_is_a_note_with_its_summary(): void
