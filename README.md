@@ -35,17 +35,17 @@ double-counting. Views are counted once per session. `/rss.xml` is the feed.
 ```
 app/
 ├── Models/            Post, Project, Role, Snippet, Comment, Reaction
-├── Http/Controllers/  Home, Post (index/show), Feed, Sitemap
-├── Livewire/          PostReactions, PostComments — the two interactive parts
+├── Http/Controllers/  Home, Work, About, Post (index/show), Feed, Sitemap
+├── Livewire/          PostReactions, PostComments, LeadPrompt (emails a visitor's name and address)
 ├── Filament/          The admin — one resource per model
 ├── Services/          Markdown (rendered on save), ImageOptimizer, ReaderFingerprint
 config/site.php        Identity, read straight from the views
 resources/
-├── css/app.css        Design tokens: the palette, no webfonts, motion
-├── js/app.js          Alpine components (the light switch, lightbox, hand) + Livewire
-├── views/home, blog/  The pages
+├── css/app.css        Design tokens: the paper palette, three self-hosted fonts, motion
+├── js/app.js          Alpine pieces (the market, the scroll reveals, the prompt, hand) + Livewire
+├── views/home, work, about, blog/  The pages
 ├── views/components/  layouts/site (the frame + meta tags), site/, project/, blog/, ui/
-├── views/livewire/    The two Livewire views
+├── views/livewire/    The Livewire views
 └── views/errors/      404 and friends, in the site's own frame
 database/seeders/data/ The seed content as JSON/markdown
 ```
@@ -76,5 +76,5 @@ Set `DB_*` to MySQL to skip SQLite. Migrations run on boot; seeding is manual an
 php artisan test
 ```
 
-Feature tests cover every public page, the two Livewire components, the feed,
+Feature tests cover every public page, the Livewire components, the feed,
 seeding, and every admin page; the markdown pipeline has unit tests.

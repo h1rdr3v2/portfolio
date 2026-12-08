@@ -1,67 +1,41 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 @import "./highlight-theme.css" layer(components);
+@import "@fontsource-variable/anybody/wdth.css";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/caveat";
 
 @source "../views";
 
-/* Tailwind's `dark:` variant follows the class the theme script puts on <html>,
- * not the OS setting, so the toggle in the header is what decides. */
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* ── Palette ────────────────────────────────────────────────────────────────
- * The first site's colours, kept as they were. Declared as HSL channels so an
- * alpha can be applied at the point of use (`bg-foreground/10`).
+/* ── Tokens ─────────────────────────────────────────────────────────────────
+ * One theme: warm paper, near-black ink, and a single hot orange that marks
+ * what matters (pins, underlines, the closing block). It is never a button's
+ * hover colour.
  * ------------------------------------------------------------------------ */
-:root {
-	--background: 0 0% 100%;
-	--foreground: 0 0% 3.9%;
-	--card: 0 0% 97%;
-	--muted: 0 0% 96.1%;
-	--muted-foreground: 0 0% 45.1%;
-	--border: 0 0% 89.8%;
-	--frame: 0 0% 3.9%;
-	/* The one interactive colour — links, hovers, the active chip, buttons.
-	 * The first site's link blue; a step deeper on white so it stays readable. */
-	--accent: 221 83% 50%;
-	/* Status only: the green dot on "open for collaboration". Never a link. */
-	--go: 88 45% 52%;
-}
+@theme {
+	--color-background: #f4f1ea;
+	--color-foreground: #17140f;
+	--color-soft: #5b554b;
+	--color-muted: #ebe5d8;
+	--color-muted-foreground: #8a8377;
+	--color-border: #e0d9cb;
+	--color-card: #fffdf8;
+	--color-accent: #ff4a1c;
 
-.dark {
-	--background: 255 75% 4%;
-	--foreground: 0 0% 100%;
-	--card: 215 27.9% 7.9%;
-	--muted: 0 0% 14.9%;
-	--muted-foreground: 0 0% 63.9%;
-	--border: 0 0% 14.9%;
-	--frame: 0 0% 100%;
-	--accent: 217 91% 66%;
-	--go: 88 45% 52%;
-}
-
-/* `inline` keeps the utilities pointing at the live custom property rather
- * than freezing a copy, which is what lets `.dark` swap them at runtime. */
-@theme inline {
-	--color-background: hsl(var(--background));
-	--color-foreground: hsl(var(--foreground));
-	--color-card: hsl(var(--card));
-	--color-muted: hsl(var(--muted));
-	--color-muted-foreground: hsl(var(--muted-foreground));
-	--color-border: hsl(var(--border));
-	--color-accent: hsl(var(--accent));
-	--color-go: hsl(var(--go));
-	--color-frame: hsl(var(--frame));
-
-	/* No webfonts. The system face is what the first site rendered in, it is
-	 * what the reader's own machine already has, and it is one less thing
-	 * that has to load before the page looks like itself. */
-	--font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	/* Self-hosted variable faces, bundled by Vite: body, display (its width
+	 * axis runs 50% to 150%, which is what `font-stretch` moves) and the
+	 * handwriting used for asides. */
+	--font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+	--font-display: "Anybody Variable", "Arial Black", sans-serif;
+	--font-hand: "Caveat Variable", "Bradley Hand", cursive;
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+	--ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @layer base {
 	* {
-		border-color: hsl(var(--border));
+		border-color: var(--color-border);
 	}
 
 	html {
@@ -70,9 +44,11 @@
 
 	body {
 		font-family: var(--font-sans);
+		line-height: 1.55;
+		/* Tilted cards and the off-screen prompt overhang the page edge. */
+		overflow-x: clip;
 		-webkit-font-smoothing: antialiased;
 		text-rendering: optimizeLegibility;
-		transition: background-color 0.3s ease, color 0.3s ease;
 	}
 
 	h1,
@@ -81,31 +57,21 @@
 		text-wrap: pretty;
 	}
 
+	/* Anchored sections stop below the sticky nav. */
+	section,
+	article,
+	footer {
+		scroll-margin-top: 5rem;
+	}
+
 	::selection {
-		background: hsl(var(--accent) / 0.25);
+		background: color-mix(in srgb, var(--color-accent) 25%, transparent);
 	}
 
 	:focus-visible {
-		outline: 2px solid hsl(var(--accent));
+		outline: 2px solid var(--color-accent);
 		outline-offset: 3px;
-		border-radius: 4px;
-	}
-
-	::-webkit-scrollbar {
-		width: 10px;
-	}
-
-	::-webkit-scrollbar-track {
-		background: hsl(var(--background));
-	}
-
-	::-webkit-scrollbar-thumb {
-		background: hsl(var(--muted-foreground) / 0.2);
-		border-radius: 999px;
-	}
-
-	::-webkit-scrollbar-thumb:hover {
-		background: hsl(var(--muted-foreground) / 0.4);
+		border-radius: 6px;
 	}
 
 	/* A modal is open: the page behind it stays put. */
@@ -116,6 +82,1251 @@
 	/* Alpine hides these until it has booted, so nothing flashes open. */
 	[x-cloak] {
 		display: none !important;
+	}
+}
+
+@layer components {
+	/* The page column: every section sits in it. A component rather than a
+	 * utility so a narrower section (`.intro`) can set its own measure. */
+	.wrap {
+		width: 100%;
+		max-width: 1080px;
+		margin-inline: auto;
+		padding-inline: clamp(1rem, 4vw, 2.5rem);
+	}
+
+	/* ── Type ───────────────────────────────────────────────────────────── */
+
+	.tag {
+		font-size: 0.72rem;
+		font-weight: 500;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		color: var(--color-muted-foreground);
+	}
+
+	.title {
+		font-family: var(--font-display);
+		font-weight: 800;
+		font-stretch: 78%;
+		font-size: clamp(2.2rem, 5.4vw, 4.4rem);
+		line-height: 0.94;
+		letter-spacing: -0.01em;
+		text-transform: uppercase;
+	}
+
+	.title.xl {
+		font-weight: 900;
+		font-size: clamp(3.4rem, 11vw, 8.5rem);
+	}
+
+	/* A project or post name: condensed at rest, it widens under the pointer. */
+	.name,
+	.row h3 {
+		display: block;
+		font-family: var(--font-display);
+		font-weight: 800;
+		font-stretch: 66%;
+		font-size: clamp(1.6rem, 3.6vw, 2.9rem);
+		line-height: 0.95;
+		text-transform: uppercase;
+		overflow-wrap: anywhere;
+		transition:
+			font-stretch 0.55s var(--ease-settle),
+			color 0.3s;
+	}
+
+	.hand {
+		font-family: var(--font-hand);
+		font-size: 1.5rem;
+		line-height: 1.1;
+		color: var(--color-accent);
+	}
+
+	/* ── Buttons and links ──────────────────────────────────────────────── */
+
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.7rem 1.2rem;
+		border-radius: 999px;
+		background: var(--color-foreground);
+		color: var(--color-background);
+		font-size: 0.95rem;
+		font-weight: 600;
+		cursor: pointer;
+		transition:
+			transform 0.35s var(--ease-settle),
+			background-color 0.25s,
+			color 0.25s,
+			box-shadow 0.25s;
+	}
+
+	.btn:hover {
+		transform: translateY(-2px);
+		background: var(--color-background);
+		color: var(--color-foreground);
+		box-shadow: inset 0 0 0 1.5px var(--color-foreground);
+	}
+
+	.btn:disabled {
+		opacity: 0.5;
+	}
+
+	/* On a coloured ground the button starts as paper. */
+	.btn.light {
+		background: var(--color-background);
+		color: var(--color-foreground);
+	}
+
+	.btn.light:hover {
+		background: #fff;
+		box-shadow: none;
+	}
+
+	.arrow-link {
+		padding-bottom: 0.1rem;
+		border-bottom: 1.5px solid var(--color-accent);
+		font-weight: 600;
+	}
+
+	.arrow-link span {
+		display: inline-block;
+		transition: transform 0.35s var(--ease-settle);
+	}
+
+	.arrow-link:hover span {
+		transform: translateX(5px);
+	}
+
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	/* The outline follows the text colour, so chips sit on paper and on a case's colour alike. */
+	.chips li {
+		padding: 0.28rem 0.7rem;
+		border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+		border-radius: 999px;
+		font-size: 0.78rem;
+	}
+
+	.stores {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+
+	.social {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1.6rem;
+	}
+
+	.social a {
+		border-bottom: 1.5px solid transparent;
+		transition:
+			color 0.25s,
+			border-color 0.25s;
+	}
+
+	.social a:hover {
+		border-color: currentColor;
+	}
+
+	/* ── Sections ───────────────────────────────────────────────────────── */
+
+	/* Scoped to sections: on its own, `block` is Tailwind's display utility. */
+	section.block {
+		padding-block: clamp(4rem, 11vh, 8rem);
+	}
+
+	.head {
+		display: grid;
+		gap: 0.8rem;
+		margin-bottom: clamp(1.8rem, 5vh, 3rem);
+	}
+
+	.cta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 0.9rem 1.2rem;
+		margin-top: 2rem;
+		color: var(--color-muted-foreground);
+	}
+
+	/* ── Reveal ─────────────────────────────────────────────────────────────
+	 * `.motion` is on <html> only when the reader has not asked for less, so
+	 * without it (or without scripts) everything is simply there. A title's
+	 * words rise out of their own masks; anything marked `.rise` fades up.
+	 * ------------------------------------------------------------------- */
+
+	.wd {
+		display: inline-block;
+		overflow: hidden;
+		vertical-align: top;
+		/* Room for descenders inside the mask, taken back so lines keep their spacing. */
+		padding: 0.06em 0 0.1em;
+		margin: -0.06em 0 -0.1em;
+	}
+
+	.wd > span {
+		display: inline-block;
+	}
+
+	.motion .title .wd > span {
+		transform: translateY(115%);
+		transition: transform 0.8s var(--ease-settle) calc(var(--i, 0) * 45ms);
+	}
+
+	.motion .title.in .wd > span {
+		transform: none;
+	}
+
+	/* Only the entrance waits its turn (`--i`); `rotate` and `translate` belong
+	 * to hover and answer at once. */
+	.motion .rise {
+		--wait: calc(var(--i, 0) * 60ms);
+		opacity: 0;
+		transform: translateY(28px);
+		transition:
+			opacity 0.7s ease var(--wait),
+			transform 0.8s var(--ease-settle) var(--wait),
+			rotate 0.7s var(--ease-settle),
+			translate 0.7s var(--ease-settle);
+	}
+
+	.motion .rise.in {
+		opacity: 1;
+		transform: none;
+	}
+
+	/* ── Nav ────────────────────────────────────────────────────────────── */
+
+	.top {
+		position: sticky;
+		top: 0;
+		z-index: 40;
+		background: color-mix(in srgb, var(--color-background) 82%, transparent);
+		-webkit-backdrop-filter: blur(12px);
+		backdrop-filter: blur(12px);
+	}
+
+	.top a {
+		color: var(--color-foreground);
+		white-space: nowrap;
+	}
+
+	/* The current page, and the one under the pointer, get a pen stroke drawn beneath. */
+	.top .links a {
+		padding: 0.3rem 0;
+		background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 6' preserveAspectRatio='none'><path d='M1 4 C 10 0, 16 6, 26 3 S 44 1, 59 4' fill='none' stroke='%23ff4a1c' stroke-width='1.6' stroke-linecap='round'/></svg>")
+			no-repeat 0 100% / 0 6px;
+		transition: background-size 0.35s var(--ease-settle);
+	}
+
+	.top .links a:hover,
+	.top .links a[aria-current] {
+		background-size: 100% 6px;
+	}
+
+	.top .call {
+		padding: 0.32rem 0.9rem;
+		border: 1.5px solid var(--color-foreground);
+		border-radius: 999px;
+		transition:
+			background-color 0.25s,
+			color 0.25s;
+	}
+
+	.top .call:hover {
+		background: var(--color-foreground);
+		color: var(--color-background);
+	}
+
+	/* The homepage opens on the market with no bar above it; the bar drops in
+	 * once the scene has scrolled away. Hidden, it is out of the tab order too. */
+	.top.late {
+		position: fixed;
+		inset: 0 0 auto;
+		transform: translateY(-100%);
+		visibility: hidden;
+		transition:
+			transform 0.45s var(--ease-settle),
+			visibility 0s 0.45s;
+	}
+
+	.top.late.shown {
+		transform: none;
+		visibility: visible;
+		transition-delay: 0s;
+	}
+
+	/* ── Home: the market ───────────────────────────────────────────────── */
+
+	.who {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.8rem;
+		margin-bottom: 4.2rem;
+	}
+
+	.who img {
+		width: 40px;
+		height: 40px;
+		border-radius: 50%;
+		filter: grayscale(1) contrast(1.05);
+	}
+
+	.who h1 {
+		font-size: 1rem;
+		font-weight: 600;
+		line-height: 1.25;
+	}
+
+	.who p {
+		font-size: 0.85rem;
+		line-height: 1.25;
+		color: var(--color-muted-foreground);
+	}
+
+	.scene {
+		position: relative;
+	}
+
+	/* The scene has no frame: its edges fade into the paper on all four sides. */
+	.scene canvas {
+		display: block;
+		width: 100%;
+		touch-action: manipulation;
+		-webkit-mask-image:
+			linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent),
+			linear-gradient(transparent, #000 9%, #000 91%, transparent);
+		-webkit-mask-composite: source-in;
+		mask-image:
+			linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent),
+			linear-gradient(transparent, #000 9%, #000 91%, transparent);
+		mask-composite: intersect;
+	}
+
+	.motion .scene canvas {
+		animation: arrive 1.2s var(--ease-settle) both;
+	}
+
+	.profit {
+		position: absolute;
+		left: 9%;
+		bottom: 13%;
+		display: grid;
+		gap: 0.1rem;
+		padding: 0.7rem 1rem;
+		border-radius: 16px;
+		background: rgb(18 22 19 / 0.88);
+		color: #f3ecd6;
+		box-shadow: 0 16px 30px -12px rgb(0 0 0 / 0.45);
+		-webkit-backdrop-filter: blur(6px);
+		backdrop-filter: blur(6px);
+		pointer-events: none;
+	}
+
+	.profit span {
+		font-size: 0.62rem;
+		letter-spacing: 0.12em;
+		text-transform: uppercase;
+		opacity: 0.7;
+	}
+
+	.profit b {
+		font-size: clamp(1.2rem, 2.4vw, 1.7rem);
+		font-weight: 700;
+		line-height: 1.1;
+		font-variant-numeric: tabular-nums;
+		color: #7dffa8;
+	}
+
+	.scene .hand {
+		position: absolute;
+		right: 4%;
+		top: -1.2rem;
+		display: flex;
+		align-items: flex-end;
+		gap: 0.3rem;
+		transform: rotate(4deg);
+		pointer-events: none;
+	}
+
+	.scene .hand svg {
+		width: 44px;
+		height: 44px;
+		margin-bottom: -1.6rem;
+	}
+
+	.caption {
+		margin-top: 0.4rem;
+		text-align: center;
+		font-size: 0.85rem;
+		color: var(--color-muted-foreground);
+	}
+
+	.caption a {
+		color: var(--color-foreground);
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.intro {
+		max-width: 46rem;
+		text-align: center;
+	}
+
+	.intro p {
+		font-size: clamp(1.3rem, 2.5vw, 1.9rem);
+		line-height: 1.32;
+		letter-spacing: -0.01em;
+	}
+
+	.intro p + p {
+		margin-top: 0.4em;
+		color: var(--color-muted-foreground);
+	}
+
+	.after-work {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1.2rem 2rem;
+		margin-top: clamp(1.8rem, 5vh, 3rem);
+	}
+
+	.after-work .cta {
+		margin-top: 0;
+	}
+
+	.after-work .arrow-link {
+		font-size: 1.15rem;
+	}
+
+	/* ── Featured cases ─────────────────────────────────────────────────────
+	 * A case is a block of the project's own colour. `--fg` is its text and
+	 * `--pop` the colour its numbers are set in.
+	 * ------------------------------------------------------------------- */
+
+	.case {
+		--bg: var(--color-foreground);
+		--fg: var(--color-background);
+		--pop: #ff8a3d;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+		align-items: center;
+		gap: clamp(1.5rem, 4vw, 4rem);
+		padding: clamp(1.4rem, 4vw, 3.5rem);
+		border-radius: clamp(20px, 3vw, 36px);
+		background: var(--bg);
+		color: var(--fg);
+		overflow: hidden;
+	}
+
+	.case + .case {
+		margin-top: clamp(1rem, 3vw, 2rem);
+	}
+
+	.case-navy {
+		--bg: #1322a8;
+	}
+
+	.case-green {
+		--bg: #0c5a3a;
+		--fg: #f3ecd6;
+		--pop: #9dff8f;
+	}
+
+	.case-plum {
+		--bg: #3b1a4a;
+		--pop: #ffc857;
+	}
+
+	.case .tag {
+		color: color-mix(in srgb, var(--fg) 65%, transparent);
+	}
+
+	.case h3 {
+		margin: 0.6rem 0 1.2rem;
+		font-family: var(--font-display);
+		font-weight: 900;
+		font-stretch: 88%;
+		/* A long one-word name ("LedgerCopilot") shrinks to fit its column rather
+		 * than breaking mid-word: `--chars` is the name's length, and a glyph of
+		 * this face is about .62em wide. */
+		font-size: min(clamp(3rem, 7.5vw, 6.2rem), calc(100cqi / (var(--chars) * 0.62)));
+		line-height: 0.9;
+		letter-spacing: -0.02em;
+		overflow-wrap: anywhere;
+	}
+
+	.case .lede {
+		font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+		line-height: 1.4;
+	}
+
+	.case .story {
+		margin-top: 1rem;
+		color: color-mix(in srgb, var(--fg) 75%, transparent);
+	}
+
+	.shots {
+		display: flex;
+		justify-content: center;
+		gap: 3.5%;
+	}
+
+	/* `--r` is each screen's tilt and `--k` how far it drifts, in pixels, as the card crosses the screen. */
+	.shots img {
+		width: 31%;
+		border-radius: clamp(8px, 1.2vw, 18px);
+		box-shadow: 0 26px 50px -18px rgb(0 0 0 / 0.55);
+		rotate: var(--r, 0deg);
+		transition:
+			rotate 0.5s var(--ease-settle),
+			scale 0.5s var(--ease-settle);
+	}
+
+	.shots img:hover {
+		rotate: 0deg;
+		scale: 1.04;
+	}
+
+	.case-foot {
+		grid-column: 1 / -1;
+		display: grid;
+		gap: clamp(1.5rem, 4vw, 2.5rem);
+	}
+
+	/* The numbers. Each is a label and its value, in that order in the markup and reversed on screen. */
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+		gap: 1rem;
+		padding-block: clamp(1rem, 3vw, 2rem);
+		border-block: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+	}
+
+	.stats > div {
+		display: flex;
+		flex-direction: column-reverse;
+		justify-content: flex-end;
+	}
+
+	.stats dd {
+		font-family: var(--font-display);
+		font-weight: 900;
+		font-stretch: 70%;
+		font-size: clamp(2.6rem, 8vw, 6rem);
+		line-height: 0.85;
+		text-transform: uppercase;
+		color: var(--pop, currentColor);
+	}
+
+	.stats dt {
+		margin-top: 0.6rem;
+		font-size: 0.85rem;
+		opacity: 0.75;
+	}
+
+	.pair {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+		gap: 1.5rem clamp(1.5rem, 4vw, 3rem);
+	}
+
+	.pair dd {
+		margin-top: 0.5rem;
+		font-size: 1.05rem;
+	}
+
+	.ends {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1rem;
+	}
+
+	/* ── Pinned cards ───────────────────────────────────────────────────────
+	 * Paper pinned to the page at a slight tilt (`--r`), straightening under
+	 * the pointer. `--pin` colours the pin head.
+	 * ------------------------------------------------------------------- */
+
+	.notes {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+		align-items: start;
+		gap: clamp(1.5rem, 4vw, 3rem);
+	}
+
+	.pinned {
+		position: relative;
+		border-radius: 4px;
+		background: var(--color-card);
+		box-shadow:
+			0 1px 0 rgb(0 0 0 / 0.04),
+			0 22px 40px -22px rgb(60 40 10 / 0.35);
+		rotate: var(--r, 0deg);
+		transition:
+			rotate 0.7s var(--ease-settle),
+			translate 0.7s var(--ease-settle);
+	}
+
+	.pinned:hover {
+		rotate: 0deg;
+		translate: 0 -6px;
+	}
+
+	.pinned::before {
+		content: "";
+		position: absolute;
+		top: -9px;
+		left: 50%;
+		width: 18px;
+		height: 18px;
+		margin-left: -9px;
+		border-radius: 50%;
+		background: radial-gradient(
+			circle at 35% 30%,
+			color-mix(in srgb, var(--pin, var(--color-accent)) 55%, #fff),
+			var(--pin, var(--color-accent)) 55%,
+			color-mix(in srgb, var(--pin, var(--color-accent)) 68%, #000)
+		);
+		box-shadow: 2px 6px 6px rgb(0 0 0 / 0.25);
+	}
+
+	.note {
+		padding: 2.2rem 1.8rem 1.6rem;
+	}
+
+	.note blockquote {
+		font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+		line-height: 1.45;
+	}
+
+	/* A short quote is written out by hand. */
+	.note.big blockquote {
+		font-family: var(--font-hand);
+		font-size: clamp(2rem, 3.6vw, 2.8rem);
+		line-height: 1.05;
+	}
+
+	.note figcaption {
+		margin-top: 1.3rem;
+		font-size: 0.85rem;
+		color: var(--color-muted-foreground);
+	}
+
+	.note figcaption a {
+		border-bottom: 1px solid var(--color-border);
+		font-weight: 600;
+		color: var(--color-foreground);
+	}
+
+	.polaroid {
+		padding: 0.7rem 0.7rem 1rem;
+	}
+
+	.polaroid figcaption {
+		margin-top: 0.7rem;
+	}
+
+	/* ── Inner pages ────────────────────────────────────────────────────── */
+
+	.page {
+		padding-top: clamp(2.5rem, 8vh, 5rem);
+		padding-bottom: clamp(4rem, 11vh, 8rem);
+	}
+
+	.page-head {
+		display: grid;
+		gap: 0.8rem;
+		margin-bottom: clamp(2rem, 6vh, 4rem);
+	}
+
+	.page section + section {
+		margin-top: clamp(3rem, 9vh, 6rem);
+	}
+
+	.page section > .tag {
+		display: block;
+		margin-bottom: 1rem;
+	}
+
+	/* A ruled list: posts on Writing, roles on About. */
+	.rows {
+		border-top: 1.5px solid var(--color-foreground);
+	}
+
+	.row {
+		display: grid;
+		grid-template-columns: minmax(7rem, 13rem) 1fr auto;
+		align-items: baseline;
+		gap: 0.3rem 2rem;
+		padding: clamp(0.9rem, 2.2vh, 1.4rem) 0;
+		border-bottom: 1px solid var(--color-border);
+	}
+
+	.row .tag span {
+		display: block;
+		margin-top: 0.25rem;
+		font-size: 0.85rem;
+		letter-spacing: 0;
+		text-transform: none;
+	}
+
+	.row:hover h3 {
+		font-stretch: 104%;
+		color: var(--color-accent);
+	}
+
+	.row p {
+		max-width: 60ch;
+		margin-top: 0.45rem;
+		font-size: 0.95rem;
+		color: var(--color-soft);
+	}
+
+	.row p a {
+		border-bottom: 1.5px solid var(--color-accent);
+		font-weight: 600;
+		color: var(--color-foreground);
+	}
+
+	.row .go {
+		font-size: 1.3rem;
+		transition: transform 0.4s var(--ease-settle);
+	}
+
+	.row:hover .go {
+		transform: translate(4px, -4px);
+	}
+
+	/* ── Work: the board ────────────────────────────────────────────────────
+	 * One colour per project type. It fills the type's filter chip and pins
+	 * that type's cards to the board.
+	 * ------------------------------------------------------------------- */
+
+	[data-category] {
+		--type: var(--color-foreground);
+	}
+
+	[data-category="mobile"] {
+		--type: var(--color-accent);
+	}
+
+	[data-category="website"] {
+		--type: #1322a8;
+	}
+
+	[data-category="bot"] {
+		--type: #0c7a4d;
+	}
+
+	[data-category="api"] {
+		--type: #8a2fb3;
+	}
+
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem 0.55rem;
+		margin-bottom: clamp(1.6rem, 4vh, 2.6rem);
+	}
+
+	/* The chips sit a little crooked, like labels stuck on by hand. */
+	.tabs button {
+		padding: 0.42rem 0.95rem;
+		border: 1.5px solid color-mix(in srgb, var(--type) 30%, var(--color-background));
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--type) 12%, var(--color-background));
+		font-size: 0.9rem;
+		font-weight: 500;
+		rotate: -1.4deg;
+		cursor: pointer;
+		transition:
+			background-color 0.25s,
+			border-color 0.25s,
+			color 0.25s,
+			rotate 0.4s var(--ease-settle),
+			translate 0.4s var(--ease-settle);
+	}
+
+	.tabs button:nth-child(even) {
+		rotate: 1.2deg;
+	}
+
+	.tabs button sup {
+		margin-left: 0.3rem;
+		font-size: 0.7em;
+		color: color-mix(in srgb, var(--type) 70%, var(--color-foreground));
+	}
+
+	.tabs button:hover {
+		border-color: var(--type);
+		rotate: 0deg;
+		translate: 0 -2px;
+	}
+
+	.tabs button[aria-checked="true"] {
+		border-color: var(--type);
+		background: var(--type);
+		color: #fff;
+	}
+
+	.tabs button[aria-checked="true"] sup {
+		color: inherit;
+	}
+
+	.board {
+		columns: 290px 3;
+		column-gap: clamp(1.4rem, 3vw, 2.6rem);
+	}
+
+	/* The space between cards is padding inside each item rather than a gap:
+	 * columns slice whatever overhangs an item, so a pin or shadow poking out
+	 * of the first card in a column would be painted at the foot of the column
+	 * before it. The padding keeps both inside the item. */
+	.board-item {
+		break-inside: avoid;
+		padding: 1.4rem 0 clamp(2.4rem, 4vw, 3rem);
+	}
+
+	.card {
+		--pin: var(--type);
+		display: block;
+		width: 100%;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.card .name {
+		margin-top: 0.8rem;
+		font-stretch: 72%;
+		font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+	}
+
+	.card:hover .name {
+		font-stretch: 96%;
+	}
+
+	.card .tag {
+		display: block;
+		margin-top: 0.35rem;
+	}
+
+	.card.note .name {
+		margin-top: 0.6rem;
+	}
+
+	.card .about {
+		display: block;
+		margin-top: 0.6rem;
+		font-size: 0.95rem;
+		line-height: 1.45;
+		color: var(--color-soft);
+	}
+
+	/* The card's one picture. `--tint` shows while it loads. */
+	.frame {
+		display: block;
+		aspect-ratio: 5 / 4;
+		border-radius: 2px;
+		background: var(--tint, var(--color-muted));
+		overflow: hidden;
+	}
+
+	.frame.tall {
+		aspect-ratio: 4 / 5;
+	}
+
+	.frame img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: top;
+		transition: scale 0.7s var(--ease-settle);
+	}
+
+	.card:hover .frame img {
+		scale: 1.04;
+	}
+
+	/* ── Work: the project sheet ────────────────────────────────────────────
+	 * A dialog that slides in from the right. `allow-discrete` and
+	 * `@starting-style` let it animate across `display: none`, both ways.
+	 * ------------------------------------------------------------------- */
+
+	.sheet {
+		--pad: clamp(1.4rem, 4vw, 3rem);
+		position: fixed;
+		inset: 0 0 0 auto;
+		width: min(46rem, 100vw);
+		max-width: none;
+		height: 100dvh;
+		max-height: none;
+		padding: var(--pad);
+		background: var(--color-card);
+		color: var(--color-foreground);
+		box-shadow: -30px 0 60px -30px rgb(40 25 5 / 0.45);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		translate: 100% 0;
+		transition:
+			translate 0.55s var(--ease-settle),
+			overlay 0.55s allow-discrete,
+			display 0.55s allow-discrete;
+	}
+
+	.sheet[open] {
+		translate: 0 0;
+	}
+
+	.sheet::backdrop {
+		background: rgb(23 20 15 / 0);
+		transition:
+			background-color 0.45s,
+			overlay 0.45s allow-discrete,
+			display 0.45s allow-discrete;
+	}
+
+	.sheet[open]::backdrop {
+		background: rgb(23 20 15 / 0.38);
+	}
+
+	@starting-style {
+		.sheet[open] {
+			translate: 100% 0;
+		}
+
+		.sheet[open]::backdrop {
+			background: rgb(23 20 15 / 0);
+		}
+	}
+
+	/* The close button lives in a `method="dialog"` form; without a box of
+	 * its own, the button can stick to the top of the sheet as it scrolls. */
+	.sheet > form {
+		display: contents;
+	}
+
+	.sheet .close {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		float: right;
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: 50%;
+		background: var(--color-background);
+		font-size: 1.4rem;
+		line-height: 1;
+		cursor: pointer;
+		transition:
+			background-color 0.25s,
+			color 0.25s;
+	}
+
+	.sheet .close:hover {
+		background: var(--color-foreground);
+		color: var(--color-background);
+	}
+
+	.sheet .name {
+		margin: 0.6rem 0 1.4rem;
+		font-stretch: 80%;
+		font-size: clamp(2.4rem, 6vw, 4.2rem);
+	}
+
+	.sheet p + p {
+		margin-top: 1em;
+	}
+
+	.sheet .lede {
+		font-size: clamp(1.1rem, 1.7vw, 1.3rem);
+		line-height: 1.4;
+	}
+
+	.sheet .lede ~ p {
+		color: var(--color-soft);
+	}
+
+	.sheet .chips {
+		margin-top: 1.8rem;
+	}
+
+	.sheet .stores {
+		margin-top: 1.4rem;
+	}
+
+	/* The screenshots, side by side, scrolled sideways edge to edge of the sheet. */
+	.gallery {
+		display: flex;
+		align-items: flex-start;
+		gap: 1rem;
+		margin: 0 calc(var(--pad) * -1) 1.8rem;
+		padding: 0.4rem var(--pad) 1.4rem;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scrollbar-width: thin;
+	}
+
+	.gallery img {
+		flex: none;
+		max-width: none;
+		border-radius: 12px;
+		box-shadow: 0 18px 34px -18px rgb(40 25 5 / 0.5);
+		scroll-snap-align: center;
+	}
+
+	.gallery .tall {
+		width: auto;
+		height: clamp(18rem, 56vh, 28rem);
+	}
+
+	.gallery .wide {
+		width: min(100%, 38rem);
+		height: auto;
+	}
+
+	/* ── About ──────────────────────────────────────────────────────────── */
+
+	.about {
+		display: grid;
+		grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+		align-items: start;
+		gap: clamp(2rem, 6vw, 5rem);
+	}
+
+	.about .polaroid {
+		width: 100%;
+		max-width: 15rem;
+		text-align: center;
+	}
+
+	.about .polaroid img {
+		width: 100%;
+		filter: grayscale(1) contrast(1.05);
+	}
+
+	/* The bio is markdown from the admin, so it is styled by element. */
+	.bio p {
+		font-size: clamp(1.1rem, 1.7vw, 1.4rem);
+		line-height: 1.45;
+		color: color-mix(in srgb, var(--color-foreground) 82%, var(--color-background));
+	}
+
+	.bio p + p {
+		margin-top: 1em;
+	}
+
+	.bio a,
+	.bio strong {
+		font-weight: 600;
+		color: var(--color-foreground);
+	}
+
+	.bio p a {
+		border-bottom: 1.5px solid var(--color-accent);
+	}
+
+	.bio .social {
+		margin-top: 2rem;
+	}
+
+	/* ── Footer ─────────────────────────────────────────────────────────── */
+
+	.final {
+		display: grid;
+		justify-items: start;
+		gap: 1.6rem;
+		padding: clamp(2rem, 7vw, 5rem) clamp(1.4rem, 4vw, 3.5rem);
+		border-radius: clamp(20px, 3vw, 36px);
+		background: var(--color-accent);
+	}
+
+	.final .tag {
+		color: var(--color-foreground);
+	}
+
+	.final .title {
+		font-weight: 900;
+		font-size: clamp(2.8rem, 9vw, 7.5rem);
+	}
+
+	.final p {
+		font-size: clamp(1.05rem, 1.5vw, 1.25rem);
+	}
+
+	.final .cta {
+		margin-top: 0;
+	}
+
+	.final .social {
+		margin-top: 1rem;
+	}
+
+	.final .social a:hover {
+		color: #fff;
+	}
+
+	.copy {
+		padding-block: 1.6rem 2.4rem;
+		text-align: center;
+	}
+
+	.copy a {
+		border-bottom: 1px solid var(--color-border);
+		transition: color 0.25s;
+	}
+
+	.copy a:hover {
+		color: var(--color-foreground);
+	}
+
+	/* ── The name-and-email prompt ──────────────────────────────────────────
+	 * A note in the corner, parked below the screen until `.open`. On a phone
+	 * it arrives `.mini`: just its heading, until tapped.
+	 * ------------------------------------------------------------------- */
+
+	.reach {
+		position: fixed;
+		right: 1rem;
+		bottom: 1rem;
+		z-index: 60;
+		width: min(17.5rem, calc(100vw - 2rem));
+		padding: 0.9rem 1rem;
+		border-radius: 18px;
+		background: var(--color-card);
+		box-shadow:
+			0 1px 0 rgb(0 0 0 / 0.05),
+			0 26px 50px -18px rgb(40 25 5 / 0.45);
+		rotate: -1.2deg;
+		translate: 0 calc(100% + 2rem);
+		visibility: hidden;
+		transition:
+			translate 0.7s var(--ease-settle),
+			visibility 0s 0.7s;
+	}
+
+	.reach.open {
+		translate: 0 0;
+		visibility: visible;
+		transition-delay: 0s;
+	}
+
+	.reach .peek {
+		display: block;
+		padding: 0 1.6rem 0 0;
+		font-size: 1.6rem;
+		text-align: left;
+		cursor: pointer;
+	}
+
+	.reach p {
+		margin: 0.1rem 0 0.7rem;
+		font-size: 0.88rem;
+		color: var(--color-soft);
+	}
+
+	.reach form {
+		display: grid;
+		gap: 0.45rem;
+	}
+
+	.reach input {
+		width: 100%;
+		padding: 0.5rem 0.75rem;
+		border: 1.5px solid var(--color-border);
+		border-radius: 10px;
+		background: #fff;
+	}
+
+	.reach input:focus {
+		border-color: var(--color-foreground);
+		outline: none;
+	}
+
+	.reach .btn {
+		justify-content: center;
+		padding-block: 0.55rem;
+	}
+
+	.reach .close {
+		position: absolute;
+		top: 0.45rem;
+		right: 0.6rem;
+		padding: 0.3rem;
+		font-size: 1.2rem;
+		line-height: 1;
+		color: var(--color-muted-foreground);
+		cursor: pointer;
+	}
+
+	.reach.mini {
+		width: auto;
+	}
+
+	.reach.mini .reach-body {
+		display: none;
+	}
+
+	/* ── Narrow screens ─────────────────────────────────────────────────── */
+
+	@media (max-width: 760px) {
+		.case,
+		.about {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.row {
+			grid-template-columns: 1fr auto;
+		}
+
+		.row .tag {
+			grid-column: 1 / -1;
+		}
+
+		.row .tag span {
+			display: inline;
+			margin-left: 0.5rem;
+		}
+
+		/* The sheet comes up from the bottom instead. */
+		.sheet {
+			inset: auto 0 0;
+			width: 100vw;
+			height: 92dvh;
+			border-radius: 22px 22px 0 0;
+			translate: 0 100%;
+		}
+
+		@starting-style {
+			.sheet[open] {
+				translate: 0 100%;
+			}
+		}
+
+		.scene .hand {
+			right: 2%;
+			font-size: 1.25rem;
+		}
+
+		.profit {
+			left: 8%;
+			bottom: 10%;
+			padding: 0.5rem 0.8rem;
+		}
 	}
 }
 
@@ -149,58 +1360,37 @@
 
 /* ── Motion ─────────────────────────────────────────────────────────────── */
 
-/*
- * The light switch. Switching on, the new (light) page grows out of the bulb
- * as a circle until it covers the screen; switching off, the old (light) page
- * shrinks back into the bulb and the dark one is underneath. The bulb's
- * position and the radius that reaches the far corner are set by the switch
- * as custom properties on <html> before the view transition starts.
- */
-::view-transition-old(root),
-::view-transition-new(root) {
-	animation: none;
-	mix-blend-mode: normal;
-}
-
-:root.theme-to-light::view-transition-new(root) {
-	z-index: 1;
-	animation: light-spread 0.55s ease-out forwards;
-}
-
-:root.theme-to-dark::view-transition-old(root) {
-	z-index: 1;
-	animation: light-gather 0.5s ease-in forwards;
-}
-
-@keyframes light-spread {
+/* The market fades in as it settles into place. */
+@keyframes arrive {
 	from {
-		clip-path: circle(0 at var(--light-x) var(--light-y));
+		opacity: 0;
+		scale: 1.04;
+	}
+}
+
+/* A case's screenshots drift past each other as the card crosses the screen,
+ * each by its own `--k` pixels. The scroll position drives the animation, so
+ * there is no listener; browsers without scroll timelines show them still. */
+@keyframes drift {
+	from {
+		translate: 0 calc(var(--k, 0) * 0.5px);
 	}
 	to {
-		clip-path: circle(var(--light-r) at var(--light-x) var(--light-y));
+		translate: 0 calc(var(--k, 0) * -0.5px);
 	}
 }
 
-@keyframes light-gather {
-	from {
-		clip-path: circle(var(--light-r) at var(--light-x) var(--light-y));
-	}
-	to {
-		clip-path: circle(0 at var(--light-x) var(--light-y));
+@media (prefers-reduced-motion: no-preference) {
+	@supports (animation-timeline: view()) {
+		.shots img {
+			animation: drift linear both;
+			animation-timeline: view();
+		}
 	}
 }
 
-/* While the page is being snapshotted, nothing may be mid-transition —
- * otherwise the new snapshot is taken with the old colours still fading. */
-:root.theme-switching *,
-:root.theme-switching *::before,
-:root.theme-switching *::after {
-	transition: none !important;
-}
-
-/* Nothing else on this site moves on its own. The only motion is a reaction
- * to the reader — a hover, the hand, the switch — and this turns even that
- * off for anyone who has asked for less. */
+/* For anyone who has asked for less: the reveals are already off (`.motion`
+ * is never set), and this stills what is left. */
 @media (prefers-reduced-motion: reduce) {
 	html {
 		scroll-behavior: auto;
@@ -217,31 +1407,33 @@
 
 /* ── Long-form reading ──────────────────────────────────────────────────── */
 .prose-post {
-	--tw-prose-body: hsl(var(--foreground) / 0.85);
-	--tw-prose-headings: hsl(var(--foreground));
-	--tw-prose-lead: hsl(var(--muted-foreground));
-	--tw-prose-links: hsl(var(--accent));
-	--tw-prose-bold: hsl(var(--foreground));
-	--tw-prose-counters: hsl(var(--muted-foreground));
-	--tw-prose-bullets: hsl(var(--border));
-	--tw-prose-hr: hsl(var(--border));
-	--tw-prose-quotes: hsl(var(--foreground));
-	--tw-prose-quote-borders: hsl(var(--border));
-	--tw-prose-captions: hsl(var(--muted-foreground));
-	--tw-prose-code: hsl(var(--foreground));
-	--tw-prose-th-borders: hsl(var(--border));
-	--tw-prose-td-borders: hsl(var(--border));
+	--tw-prose-body: color-mix(in srgb, var(--color-foreground) 85%, transparent);
+	--tw-prose-headings: var(--color-foreground);
+	--tw-prose-lead: var(--color-soft);
+	--tw-prose-links: var(--color-foreground);
+	--tw-prose-bold: var(--color-foreground);
+	--tw-prose-counters: var(--color-muted-foreground);
+	--tw-prose-bullets: var(--color-muted-foreground);
+	--tw-prose-hr: var(--color-border);
+	--tw-prose-quotes: var(--color-foreground);
+	--tw-prose-quote-borders: var(--color-accent);
+	--tw-prose-captions: var(--color-muted-foreground);
+	--tw-prose-code: var(--color-foreground);
+	--tw-prose-th-borders: var(--color-border);
+	--tw-prose-td-borders: var(--color-border);
 }
 
+/* Links stay ink; the accent is the line under them. */
 .prose-post :where(a) {
-	text-decoration-color: hsl(var(--accent) / 0.4);
+	text-decoration-color: var(--color-accent);
+	text-decoration-thickness: 1.5px;
 	text-underline-offset: 4px;
-	font-weight: inherit;
+	font-weight: 600;
 	transition: text-decoration-color 0.2s ease;
 }
 
 .prose-post :where(a):hover {
-	text-decoration-color: hsl(var(--accent));
+	text-decoration-color: var(--color-foreground);
 }
 
 /* Inline code. The highlighter's theme paints `code` for its dark blocks;
@@ -249,8 +1441,8 @@
 .prose-post :where(code):not(pre code) {
 	font-family: var(--font-mono);
 	font-size: 0.875em;
-	color: hsl(var(--foreground));
-	background: hsl(var(--muted));
+	color: var(--color-foreground);
+	background: var(--color-muted);
 	border-radius: 4px;
 	padding: 0.15em 0.4em;
 }
@@ -260,13 +1452,12 @@
 	content: none;
 }
 
-/* Code blocks keep one dark ground in both themes. tempest/highlight emits
+/* Code blocks keep their dark ground on the paper. tempest/highlight emits
  * `<pre data-lang>` with token spans directly inside — no inner `<code>`. */
 .prose-post :where(pre) {
 	font-family: var(--font-mono);
 	background: #0d1117;
 	color: #e6edf3;
-	border: 1px solid hsl(var(--border));
 	border-radius: 10px;
 	padding: 1.1rem 1.2rem;
 	overflow-x: auto;
@@ -282,5 +1473,5 @@
 
 .prose-post :where(img) {
 	border-radius: 10px;
-	border: 1px solid hsl(var(--border));
+	border: 1px solid var(--color-border);
 }

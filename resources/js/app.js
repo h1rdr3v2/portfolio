@@ -1,78 +1,115 @@
 import { Livewire, Alpine } from "../../vendor/livewire/livewire/dist/livewire.esm"
+import { naira } from "./naira"
+
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches
 
 /**
- * The theme switch. The class on <html> is the source of truth — the inline
- * script in the layout sets it before first paint. Where the browser supports
- * view transitions, switching on spreads light across the page from the bulb
- * and switching off pulls it back in; elsewhere it simply flips.
+ * One observer for everything that reacts to arriving on screen. Each
+ * element's callbacks run once, the first time enough of it is in view, and
+ * `onArrival` returns the way to stop waiting if the element leaves the page.
  */
-Alpine.data("lightSwitch", () => ({
-	lit: !document.documentElement.classList.contains("dark"),
+const arrivals = new WeakMap()
+const arrivalWatcher = new IntersectionObserver(
+	(entries) => {
+		for (const entry of entries) {
+			if (!entry.isIntersecting) continue
+			arrivalWatcher.unobserve(entry.target)
+			arrivals.get(entry.target)?.forEach((callback) => callback())
+			arrivals.delete(entry.target)
+		}
+	},
+	{ threshold: 0.15 },
+)
 
-	flip() {
-		const root = document.documentElement
-		const next = root.classList.contains("dark") ? "light" : "dark"
-		const apply = () => {
-			root.classList.remove("light", "dark")
-			root.classList.add(next)
-			this.lit = next === "light"
-			try {
-				localStorage.setItem("theme", next)
-			} catch {
-				// Private mode or blocked storage: the theme still applies for this page.
+function onArrival(el, callback) {
+	arrivals.set(el, [...(arrivals.get(el) ?? []), callback])
+	arrivalWatcher.observe(el)
+
+	return () => {
+		arrivalWatcher.unobserve(el)
+		arrivals.delete(el)
+	}
+}
+
+/** `x-reveal`: marks the element `in` when it first scrolls into view, which is what the stylesheet's entrances wait for. */
+Alpine.directive("reveal", (el, directive, { cleanup }) => {
+	cleanup(onArrival(el, () => el.classList.add("in")))
+})
+
+/**
+ * `x-count`: a figure such as "5k+" or "3 yrs" counts up from zero when it
+ * first scrolls into view, keeping whatever follows the number. Anything that
+ * does not open with a whole number ("4.8", "Top 3") is left as written.
+ */
+Alpine.directive("count", (el, directive, { cleanup }) => {
+	const written = el.textContent.trim()
+	const match = written.match(/^(\d{1,3}(?:,\d{3})+|\d+)(?!\d|\.\d)(.*)$/s)
+	if (!match || reducedMotion) return
+
+	const [, figure, rest] = match
+	const grouped = figure.includes(",")
+	const target = Number(figure.replaceAll(",", ""))
+	const duration = 1300
+
+	cleanup(
+		onArrival(el, () => {
+			const start = performance.now()
+			const tick = (now) => {
+				const progress = Math.min(1, (now - start) / duration)
+				if (progress === 1) {
+					el.textContent = written
+					return
+				}
+				const value = Math.round(target * (1 - (1 - progress) ** 4))
+				el.textContent = (grouped ? value.toLocaleString("en-US") : value) + rest
+				requestAnimationFrame(tick)
 			}
-		}
+			requestAnimationFrame(tick)
+		}),
+	)
+})
 
-		const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-		if (!document.startViewTransition || reduced) {
-			apply()
-			return
-		}
+/**
+ * The market on the homepage. The scene itself is fetched only where this
+ * component is used, so no other page downloads it; until it arrives the
+ * profit pill keeps the opening figure the server printed.
+ */
+Alpine.data("market", (openingProfit) => ({
+	profit: naira(openingProfit),
 
-		// Where the light comes from, and how far it has to reach to cover the page.
-		const rect = this.$el.getBoundingClientRect()
-		const x = rect.left + rect.width / 2
-		const y = rect.top + rect.height / 2
-		const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))
-		root.style.setProperty("--light-x", `${x}px`)
-		root.style.setProperty("--light-y", `${y}px`)
-		root.style.setProperty("--light-r", `${radius}px`)
-
-		const direction = next === "light" ? "theme-to-light" : "theme-to-dark"
-		root.classList.add(direction, "theme-switching")
-		document
-			.startViewTransition(apply)
-			.finished.finally(() => root.classList.remove(direction, "theme-switching"))
+	async init() {
+		const { default: openMarket } = await import("./market")
+		openMarket(this.$refs.canvas, openingProfit, (profit) => (this.profit = profit))
 	},
 }))
 
 /**
- * A project's screenshots: which one the frame shows (`active`), and the
- * full-size viewer (`open`, `index`) with arrow keys to move between them.
+ * The name and email prompt: when it slides in, whether it starts folded down
+ * to its heading (`mini`, on a phone), and remembering for the rest of the
+ * visit that it was closed or answered.
  */
-Alpine.data("lightbox", (images) => ({
-	images,
-	count: images.length,
-	active: 0,
-	open: false,
-	index: 0,
+Alpine.data("leadPrompt", function () {
+	return {
+		open: false,
+		mini: false,
+		dismissed: this.$persist(false).as("lead-prompt-dismissed").using(sessionStorage),
 
-	show(index) {
-		this.index = index
-		this.open = true
-		this.$refs.dialog.showModal()
-	},
-	close() {
-		this.open = false
-		this.$refs.dialog.close()
-	},
-	next() {
-		this.index = (this.index + 1) % this.count
-	},
-	previous() {
-		this.index = (this.index - 1 + this.count) % this.count
-	},
-}))
+		offer() {
+			if (this.dismissed || this.open) return
+
+			// Wait until the visitor has reached the work, or a little way down a page that has none.
+			const after = document.querySelector("[data-prompt-after]")
+			if (scrollY > (after ? after.offsetTop : 420)) {
+				this.mini = innerWidth < 560
+				this.open = true
+			}
+		},
+		dismiss() {
+			this.open = false
+			this.dismissed = true
+		},
+	}
+})
 
 /** The 👋 in the intro: waves when the pointer arrives, and again once it has finished. */
 Alpine.data("wavingHand", () => ({

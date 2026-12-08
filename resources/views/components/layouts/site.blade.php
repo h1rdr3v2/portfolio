@@ -4,15 +4,15 @@
     'image' => null,
     'type' => 'website',
     'publishedAt' => null,
-    /** Whether the identity block heads the page. Error pages go without. */
-    'header' => true,
-    /** What ends the page: 'signature' (the homepage), 'line' (everything else), or 'none'. */
-    'footer' => 'line',
+    /** The bar of page links: 'top' (there from the start), 'late' (drops in once the homepage's market has scrolled away), or 'none'. */
+    'nav' => 'top',
+    /** Whether the closing block and the name-and-email prompt end the page. Error pages go without. */
+    'footer' => true,
 ])
 
 @php
     $site = config('site');
-    $pageTitle = $title ? $title.' — '.$site['name'] : $site['name'].' — '.$site['role'];
+    $pageTitle = $title ? $title.' · '.$site['name'] : $site['name'].' · '.$site['role'];
     $pageDescription = $description ?? $site['description'];
     $pageImage = url($image ?? $site['og_image']);
     $canonical = url()->current();
@@ -26,8 +26,7 @@
     <meta name="description" content="{{ $pageDescription }}">
     <meta name="author" content="{{ $site['name'] }}">
     <link rel="canonical" href="{{ $canonical }}">
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#050311" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#f4f1ea">
 
     <meta property="og:type" content="{{ $type }}">
     <meta property="og:site_name" content="{{ $site['name'] }}">
@@ -53,7 +52,7 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-icon-180x180.png">
     <link rel="manifest" href="/manifest.json">
-    <link rel="alternate" type="application/rss+xml" title="{{ $site['name'] }} — blog" href="{{ route('feed') }}">
+    <link rel="alternate" type="application/rss+xml" title="{{ $site['name'] }} · blog" href="{{ route('feed') }}">
     <link rel="sitemap" type="application/xml" href="{{ route('sitemap') }}">
 
     {{-- Who this site is about, for search engines' knowledge cards. --}}
@@ -69,36 +68,31 @@
         'sameAs' => collect($site['socials'])->pluck('url')->reject(fn ($url) => str_starts_with($url, 'mailto:'))->values()->all(),
     ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
 
-    {{-- Runs before first paint so the page never flashes the wrong theme. --}}
+    {{-- Runs before first paint: `motion` is what lets the stylesheet hold things back to reveal them,
+         so it is only set when scripts run and the reader has not asked for less movement. --}}
     <script>
-        (function () {
-            try {
-                var stored = localStorage.getItem('theme');
-                var theme = stored === 'light' || stored === 'dark'
-                    ? stored
-                    : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-                document.documentElement.classList.add(theme);
-            } catch (e) {}
-        })();
+        if (! window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('motion');
+        }
     </script>
 
     @livewireStyles
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="bg-background text-foreground">
-    <main class="relative mx-auto flex min-h-screen w-full max-w-[640px] flex-col items-center gap-14 px-6 pt-10 pb-16 md:pt-14">
-        @if ($header)
-            <x-site.identity />
-        @endif
+{{-- `x-data` makes the whole page one Alpine tree, which is what lets `x-reveal` work on any element. --}}
+<body x-data class="bg-background text-foreground">
+    @if ($nav !== 'none')
+        <x-site.nav :late="$nav === 'late'" />
+    @endif
 
+    <main>
         {{ $slot }}
-
-        @if ($footer === 'signature')
-            <x-site.footer-signature />
-        @elseif ($footer === 'line')
-            <x-site.footer-line />
-        @endif
     </main>
+
+    @if ($footer)
+        <x-site.footer />
+        <livewire:lead-prompt />
+    @endif
 
     @livewireScriptConfig
 </body>

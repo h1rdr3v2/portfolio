@@ -27,6 +27,15 @@ services:
       DB_PASSWORD: "${DB_PASSWORD:-}"
       ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@bleon.net}"
       ADMIN_PASSWORD: "${ADMIN_PASSWORD:-change-me}"
+      # Where the "Building something?" card's emails go out. Unset, they are
+      # only written to the log; any SMTP provider's details send them for real.
+      MAIL_MAILER: "${MAIL_MAILER:-log}"
+      MAIL_HOST: "${MAIL_HOST:-}"
+      MAIL_PORT: "${MAIL_PORT:-587}"
+      MAIL_USERNAME: "${MAIL_USERNAME:-}"
+      MAIL_PASSWORD: "${MAIL_PASSWORD:-}"
+      MAIL_FROM_ADDRESS: "${MAIL_FROM_ADDRESS:-hello@example.com}"
+      MAIL_FROM_NAME: "${MAIL_FROM_NAME:-Portfolio}"
       # Trust the proxy in front (Coolify/Traefik) so generated URLs are https.
       TRUSTED_PROXIES: "*"
     volumes:

@@ -88,7 +88,6 @@ class BlogTest extends TestCase
             ->assertSee('Go home')
             ->assertSee(Vite::asset('resources/css/app.css'), false)
             ->assertDontSee(config('site.location'))
-            ->assertDontSee('signature-crop', false)
             ->assertDontSee('>RSS<', false);
     }
 
