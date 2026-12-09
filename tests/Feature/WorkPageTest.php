@@ -61,7 +61,7 @@ class WorkPageTest extends TestCase
         $response = $this->get('/work')->assertOk();
 
         $response
-            ->assertSeeInOrder(['All<sup>3</sup>', 'Mobile apps<sup>2</sup>', 'Bots<sup>1</sup>'], false)
+            ->assertSeeInOrder(['All<sup>3</sup>', 'Mobile apps<sup>2</sup>', 'Chatbots<sup>1</sup>'], false)
             ->assertDontSee('data-category="website"', false)
             ->assertDontSee('data-category="api"', false);
 
@@ -87,7 +87,7 @@ class WorkPageTest extends TestCase
             ->assertSeeInOrder([
                 '<dialog',
                 'aria-labelledby="sheet-faucet-bot"',
-                'Bot · 2025',
+                'Chatbot · 2025',
                 'id="sheet-faucet-bot"',
                 'Faucet Bot, screenshot 2',
                 'A bot that pays out.',

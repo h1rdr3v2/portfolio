@@ -16,7 +16,7 @@ enum ProjectCategory: string implements HasLabel
         return match ($this) {
             self::Mobile => 'Mobile app',
             self::Website => 'Website',
-            self::Bot => 'Bot',
+            self::Bot => 'Chatbot',
             self::Api => 'API',
         };
     }
@@ -27,7 +27,7 @@ enum ProjectCategory: string implements HasLabel
         return match ($this) {
             self::Mobile => 'Mobile apps',
             self::Website => 'Websites',
-            self::Bot => 'Bots',
+            self::Bot => 'Chatbots',
             self::Api => 'APIs',
         };
     }
