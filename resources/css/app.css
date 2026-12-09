@@ -36,6 +36,10 @@
 @layer base {
 	* {
 		border-color: var(--color-border);
+		/* Every scrollbar, the page's and the sheet's alike, is a thin line of
+		 * faint ink on the paper rather than the browser's grey gutter. */
+		scrollbar-width: thin;
+		scrollbar-color: color-mix(in srgb, var(--color-foreground) 16%, transparent) transparent;
 	}
 
 	html {
@@ -1081,7 +1085,6 @@
 		padding: 0.4rem var(--pad) 1.4rem;
 		overflow-x: auto;
 		scroll-snap-type: x mandatory;
-		scrollbar-width: thin;
 	}
 
 	.gallery img {
